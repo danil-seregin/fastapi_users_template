@@ -1,27 +1,37 @@
 import uuid
+
+from fastapi import Depends
 from fastapi_users import FastAPIUsers
-from fastapi_users.authentication import BearerTransport, JWTStrategy, AuthenticationBackend
+from fastapi_users.authentication import AuthenticationBackend, BearerTransport
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.settings import settings
+from db.database import get_async_session
 from managers.users import get_user_manager
 from models.users import User
-from core.settings import settings
+from services.tokens import ManagedTokenStrategy
 
-bearer_transport = BearerTransport(tokenUrl="auth/jwt/login")
 
-def get_jwt_strategy() -> JWTStrategy:
-    if settings.permanent_token:
-        lifetime = 10 * 365 * 24 * 60 * 60
-    else:
-        lifetime = settings.access_token_expire_minutes * 60
+# URL оставлен прежним, чтобы не ломать существующих клиентов.
+# Внутри теперь используется не JWT, а управляемый opaque-токен из PostgreSQL.
+bearer_transport = BearerTransport(
+    tokenUrl="auth/token/login"
+)
 
-    return JWTStrategy(
-        secret=settings.jwt_secret,
-        lifetime_seconds=lifetime,
+
+async def get_token_strategy(
+    session: AsyncSession = Depends(get_async_session),
+) -> ManagedTokenStrategy:
+    return ManagedTokenStrategy(
+        session=session,
+        login_token_expire_minutes=settings.login_token_expire_minutes,
     )
 
+
 auth_backend = AuthenticationBackend(
-    name="jwt",
+    name="token",
     transport=bearer_transport,
-    get_strategy=get_jwt_strategy,
+    get_strategy=get_token_strategy,
 )
 
 fastapi_users = FastAPIUsers[User, uuid.UUID](
@@ -29,4 +39,6 @@ fastapi_users = FastAPIUsers[User, uuid.UUID](
     [auth_backend],
 )
 
-current_active_user = fastapi_users.current_user(active=True)
+current_active_user = fastapi_users.current_user(
+    active=True
+)

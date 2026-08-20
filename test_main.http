@@ -1,11 +1,123 @@
-# Test your FastAPI endpoints
+### Health
+GET http://localhost:9009/health
 
-GET http://127.0.0.1:8000/
-Accept: application/json
 
-###
+### Login
+# Теперь возвращает управляемый DB-токен. LOGIN_TOKEN_EXPIRE_MINUTES=0 делает его бессрочным.
+POST http://localhost:9009/auth/jwt/login
+Content-Type: application/x-www-form-urlencoded
 
-GET http://127.0.0.1:8000/hello/User
-Accept: application/json
+username=admin@example.com&password=replace_with_admin_password
 
-###
+
+### List tokens
+# Admin без user_id видит токены всех пользователей.
+GET http://localhost:9009/v1/tokens
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+
+### Create permanent token for current user
+POST http://localhost:9009/v1/tokens
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "name": "1C integration"
+}
+
+
+### Create token valid for 30 days
+POST http://localhost:9009/v1/tokens
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "name": "Bitrix integration",
+  "expires_in_minutes": 43200
+}
+
+
+### Create token with exact expiration date
+POST http://localhost:9009/v1/tokens
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "name": "Temporary integration",
+  "expires_at": "2027-01-01T00:00:00+05:00"
+}
+
+
+### Create token for another user (admin only)
+POST http://localhost:9009/v1/tokens
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "name": "Service token",
+  "user_id": "00000000-0000-0000-0000-000000000000",
+  "expires_in_minutes": 525600
+}
+
+
+### Get token metadata
+GET http://localhost:9009/v1/tokens/00000000-0000-0000-0000-000000000000
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+
+### Revoke exact token
+POST http://localhost:9009/v1/tokens/00000000-0000-0000-0000-000000000000/revoke
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+
+### Logout
+# Реально отзывает тот bearer-токен, которым выполнен запрос.
+POST http://localhost:9009/auth/jwt/logout
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+
+### Create signing key
+POST http://localhost:9009/v1/keys
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="name"
+
+mlombard
+--WebAppBoundary
+Content-Disposition: form-data; name="password"
+
+YOUR_P12_PASSWORD
+--WebAppBoundary
+Content-Disposition: form-data; name="key_file"; filename="sign.p12"
+Content-Type: application/x-pkcs12
+
+< ./sign.p12
+--WebAppBoundary--
+
+
+### List latest signing keys
+GET http://localhost:9009/v1/keys
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+
+### Sign XML
+POST http://localhost:9009/v1/sign/xml
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><DocumentData><name>Test</name></DocumentData>",
+  "key": "mlombard"
+}
+
+
+### Verify XML
+POST http://localhost:9009/v1/check/xml
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "xml": "SIGNED_XML_HERE"
+}

@@ -1,19 +1,16 @@
 from uuid import uuid4
+
 from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.settings import settings
-from db.users import users_engine
+from db.database import engine
 from models.users import User
 
 
 async def ensure_admin_created():
-    """
-    Создает администратора при старте приложения,
-    если его нет в базе.
-    """
-    async with AsyncSession(users_engine) as session:
+    async with AsyncSession(engine) as session:
         result = await session.execute(
             select(User).where(User.email == settings.admin_email)
         )
@@ -37,4 +34,8 @@ async def ensure_admin_created():
 
         session.add(admin_user)
         await session.commit()
-        print(f"Администратор {settings.admin_email} создан")
+
+        print(
+            f"Администратор {settings.admin_email} создан",
+            flush=True,
+        )

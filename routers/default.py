@@ -1,21 +1,45 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response, status
+from sqlalchemy import text
 
-router = APIRouter()
+from db.database import engine
+from services.ncanode import NCANodeClient
 
 
-@router.api_route("/test-webhook", methods=["GET", "POST", "PUT", "DELETE", "PATCH"], tags=["Default"])
-async def test_webhook(request: Request):
-    """
-    Универсальный тестовый вебхук: принимает любые методы и данные, печатает их.
-    """
+router = APIRouter(
+    tags=["Сервис"]
+)
+
+
+@router.get("/")
+async def root():
+    return {
+        "status": "ok",
+    }
+
+
+@router.get("/health")
+async def health(
+    request: Request,
+    response: Response,
+):
+    ncanode: NCANodeClient = request.app.state.ncanode
+
+    ncanode_ok = await ncanode.health()
+
+    database_ok = True
     try:
-        body = await request.json()
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
     except Exception:
-        body = await request.body()  # если не JSON, получаем raw bytes
+        database_ok = False
 
-    print(f"Received request to {request.url}")
-    print(f"Method: {request.method}")
-    print(f"Headers: {dict(request.headers)}")
-    print(f"Body: {body}")
+    service_ok = ncanode_ok and database_ok
 
-    return {"status": "ok", "message": "Request received"}
+    if not service_ok:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
+    return {
+        "status": "ok" if service_ok else "error",
+        "ncanode": "up" if ncanode_ok else "down",
+        "database": "up" if database_ok else "down",
+    }

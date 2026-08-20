@@ -1,11 +1,10 @@
-from sqlalchemy import Column, String
 from fastapi_users_db_sqlalchemy import SQLAlchemyBaseUserTableUUID
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import Column, String
 
-class UsersBase(DeclarativeBase):
-    pass
+from models.base import Base
 
-class User(SQLAlchemyBaseUserTableUUID, UsersBase):
+
+class User(SQLAlchemyBaseUserTableUUID, Base):
     __tablename__ = "users"
 
     role = Column(String, default="user", nullable=False)

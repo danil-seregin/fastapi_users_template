@@ -1,0 +1,66 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    # Внешних ports нет: PostgreSQL доступен только внутри docker-compose сети.
+    expose:
+      - "5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ncanode:
+    image: malikzh/ncanode:latest
+    restart: unless-stopped
+
+    # NCANode тоже доступен только внутри docker-compose сети.
+    expose:
+      - "14579"
+
+    volumes:
+      - ncanode_cache:/app/cache
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:14579/actuator/health | grep -q 'UP'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+    restart: unless-stopped
+
+    depends_on:
+      db:
+        condition: service_healthy
+      ncanode:
+        condition: service_healthy
+
+    env_file:
+      - .env
+
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      NCANODE_URL: http://ncanode:14579
+
+    # Единственный опубликованный наружу порт проекта.
+    ports:
+      - "9009:8000"
+
+volumes:
+  postgres_data:
+  ncanode_cache:
